@@ -8,6 +8,8 @@
   <title>Adnan Al-Abbas | Frontend Developer &amp; Creative Web Designer</title>
   <link rel="icon" href="./assets/favicon.png" type="image/png">
   <link rel="stylesheet" href="./style.css">
+  <script src="./assets/vendor/gsap/gsap.min.js" defer></script>
+  <script src="./assets/vendor/gsap/ScrollTrigger.min.js" defer></script>
   <script src="./script.js" defer></script>
 </head>
 <body id="top">
@@ -183,6 +185,9 @@
     <circle cx="7" cy="18" r="2" />
       </g>
     </symbol>
+    <symbol id="check" viewBox="0 0 24 24">
+      <path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
   </svg>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
@@ -203,10 +208,22 @@
       <div class="header-actions">
         <button class="icon-button theme-toggle" id="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false" hidden><svg class="icon icon-moon" aria-hidden="true"><use href="#moon"></use></svg><svg class="icon icon-sun" aria-hidden="true"><use href="#sun"></use></svg></button>
         <a class="button button-dark header-contact" href="#contact">Let’s Talk <svg class="icon icon-arrow-up-right" aria-hidden="true"><use href="#arrow-up-right"></use></svg></a>
-        <button class="icon-button menu-toggle" id="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav" hidden><svg class="icon icon-menu" aria-hidden="true"><use href="#menu"></use></svg><svg class="icon icon-x" aria-hidden="true"><use href="#x"></use></svg></button>
+        <button class="icon-button menu-toggle" id="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu" aria-haspopup="dialog" hidden><svg class="icon icon-menu" aria-hidden="true"><use href="#menu"></use></svg></button>
       </div>
     </div>
   </header>
+
+  <dialog class="mobile-menu" id="mobile-menu" aria-labelledby="mobile-menu-title">
+    <div class="shell">
+      <div class="mobile-menu-heading">
+        <h2 id="mobile-menu-title">Menu</h2>
+        <form method="dialog">
+          <button class="icon-button" type="submit" aria-label="Close menu" autofocus><svg class="icon" aria-hidden="true"><use href="#x"></use></svg></button>
+        </form>
+      </div>
+      <nav class="mobile-menu-links" aria-label="Mobile navigation"></nav>
+    </div>
+  </dialog>
 
   <main id="main" tabindex="-1">
     <section class="hero" id="home" aria-labelledby="hero-title">
@@ -518,18 +535,35 @@
             <div><svg class="icon icon-linkedin" aria-hidden="true"><use href="#linkedin"></use></svg><span>LinkedIn</span><a href="https://www.linkedin.com/in/adnan-al-abbas/">Adnan Al-Abbas</a></div>
           </address>
         </div>
-        <form id="contact-form" class="contact-form" hidden>
+        <form id="contact-form" class="contact-form" method="post" action="https://formsubmit.co/adnanabbas9269@gmail.com">
+          <input type="hidden" name="_template" value="table">
+          <input type="hidden" name="_subject" value="Portfolio enquiry">
+          <input type="hidden" name="_next" disabled>
+          <input type="text" name="_honey" autocomplete="off" tabindex="-1" hidden>
           <div class="form-row">
             <label><span>Your name</span><input name="name" autocomplete="name" maxlength="100" required></label>
             <label><span>Your email</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
           </div>
           <label><span>Subject</span><input name="subject" maxlength="120" required></label>
           <label><span>Message</span><textarea name="message" rows="3" maxlength="1000" required></textarea></label>
-          <div class="form-actions"><button class="button button-gold" type="submit">Prepare Email <svg class="icon icon-send" aria-hidden="true"><use href="#send"></use></svg></button><a class="text-link" id="email-draft" target="_blank" rel="noopener" hidden>Open Email Draft</a><p id="form-status" role="status" hidden></p></div>
+          <div class="form-actions">
+            <button class="button button-gold" type="submit"><span>Send Message</span> <svg class="icon icon-send" aria-hidden="true"><use href="#send"></use></svg></button>
+            <button class="button button-outline" type="button" id="form-verify" hidden>Continue to verification</button>
+            <p id="form-status" role="status"></p>
+          </div>
         </form>
       </div>
     </section>
   </main>
+
+  <dialog class="contact-confirmation" id="contact-confirmation" aria-labelledby="contact-confirmation-title" aria-describedby="contact-confirmation-description">
+    <div class="confirmation-content">
+      <div class="confirmation-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><use href="#check"></use></svg></div>
+      <h2 id="contact-confirmation-title">Message sent</h2>
+      <p id="contact-confirmation-description">Thanks for reaching out. I’ll get back to you soon.</p>
+      <form method="dialog"><button class="button button-gold" type="submit" autofocus>Done</button></form>
+    </div>
+  </dialog>
 
   <footer class="site-footer">
     <div class="shell">

@@ -31,28 +31,33 @@ const header = document.querySelector('.site-header');
 const menuToggle = document.querySelector('#menu-toggle');
 const navigation = document.querySelector('#site-nav');
 const navigationLinks = [...navigation.querySelectorAll('a')];
+const mobileMenu = document.querySelector('#mobile-menu');
+const mobileNavigation = mobileMenu.querySelector('nav');
+const mobileNavigationLinks = navigationLinks.map(link => link.cloneNode(true));
+mobileNavigation.append(...mobileNavigationLinks);
 
-function setMenu(open) {
-  navigation.classList.toggle('is-open', open);
-  menuToggle.setAttribute('aria-expanded', String(open));
-  menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+function closeOnBackdrop(dialog) {
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
 }
 
-header.classList.add('is-enhanced');
-menuToggle.hidden = false;
-menuToggle.addEventListener('click', () => {
-  setMenu(menuToggle.getAttribute('aria-expanded') === 'false');
-});
-navigation.addEventListener('click', (event) => {
-  if (event.target.closest('a')) setMenu(false);
-});
-header.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
-    setMenu(false);
-    menuToggle.focus();
-  }
-});
-matchMedia('(max-width: 720px)').addEventListener('change', () => setMenu(false));
+if (typeof mobileMenu.showModal === 'function') {
+  header.classList.add('is-enhanced');
+  menuToggle.hidden = false;
+  menuToggle.addEventListener('click', () => {
+    mobileMenu.showModal();
+    menuToggle.setAttribute('aria-expanded', 'true');
+  });
+  mobileNavigation.addEventListener('click', event => {
+    if (event.target.closest('a')) mobileMenu.close();
+  });
+  mobileMenu.addEventListener('close', () => menuToggle.setAttribute('aria-expanded', 'false'));
+  matchMedia('(max-width: 860px)').addEventListener('change', ({ matches }) => {
+    if (!matches && mobileMenu.open) mobileMenu.close();
+  });
+  closeOnBackdrop(mobileMenu);
+}
 
 const sections = navigationLinks.map((link) => document.querySelector(link.hash));
 const hero = document.querySelector('#home');
@@ -67,7 +72,7 @@ backToTop.addEventListener('click', (event) => {
 });
 
 function updateNavigation() {
-  const headerBottom = header.getBoundingClientRect().bottom;
+  const headerBottom = Math.max(0, header.getBoundingClientRect().bottom);
   const heroVisible = hero.getBoundingClientRect().bottom > headerBottom;
   const marker = headerBottom + window.innerHeight * 0.16;
   backToTop.hidden = heroVisible;
@@ -78,9 +83,11 @@ function updateNavigation() {
     if (section.getBoundingClientRect().top <= marker) active = navigationLinks[index];
   });
 
-  navigationLinks.forEach((link) => {
-    if (link === active) link.setAttribute('aria-current', 'location');
-    else link.removeAttribute('aria-current');
+  navigationLinks.forEach((link, index) => {
+    for (const item of [link, mobileNavigationLinks[index]]) {
+      if (link === active) item.setAttribute('aria-current', 'location');
+      else item.removeAttribute('aria-current');
+    }
   });
 }
 
@@ -92,6 +99,11 @@ function queueNavigationUpdate() {
     updateNavigation();
   });
 }
+function refreshPageLayout() {
+  queueNavigationUpdate();
+  window.ScrollTrigger?.refresh(true);
+}
+
 window.addEventListener('scroll', queueNavigationUpdate, { passive: true });
 window.addEventListener('resize', queueNavigationUpdate);
 window.addEventListener('load', queueNavigationUpdate);
@@ -126,7 +138,7 @@ function renderProjects() {
   projectDisclosure.setAttribute('aria-expanded', String(showAllProjects));
   projectDisclosure.textContent = showAllProjects ? 'Show Less' : 'Show More';
   filterStatus.textContent = `Showing ${visible.length} of ${matching.length} projects.`;
-  queueNavigationUpdate();
+  refreshPageLayout();
   return visible;
 }
 
@@ -136,6 +148,7 @@ filterToggle.addEventListener('click', () => {
   filters.hidden = !open;
   filterToggle.setAttribute('aria-expanded', String(open));
   filterToggle.textContent = open ? 'Hide Filters' : 'Filter Projects';
+  refreshPageLayout();
   if (!open && selectedCategory !== 'all') {
     selectedCategory = 'all';
     showAllProjects = false;
@@ -162,47 +175,145 @@ projectDisclosure.addEventListener('click', () => {
 });
 renderProjects();
 
-if ('IntersectionObserver' in window) {
-  const revealObserver = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      entry.target.classList.add('section-entered');
-      revealObserver.unobserve(entry.target);
-    }
-  }, { rootMargin: '0px 0px -8% 0px' });
-
-  const revealTargets = document.querySelectorAll(
-    '.about-grid > *, .center-heading, .services-grid, .skills-grid, .split-heading, ' +
-    '.project-grid, .experience-grid, .case-grid > *, .design-grid, .contact-grid > *, .footer-grid'
-  );
-  for (const target of revealTargets) revealObserver.observe(target);
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+if (window.gsap && window.ScrollTrigger && !reducedMotion.matches) {
+  gsap.registerPlugin(ScrollTrigger);
+  for (const section of document.querySelectorAll('main > .section, .site-footer')) {
+    const content = section.querySelector('.shell');
+    ScrollTrigger.create({
+      trigger: section,
+      start: 'top 88%',
+      once: true,
+      onEnter() {
+        if (reducedMotion.matches) return;
+        gsap.fromTo(content, { opacity: 0.84, y: 12 }, {
+          opacity: 1,
+          y: 0,
+          duration: 0.58,
+          ease: 'power2.out',
+          clearProps: 'opacity,transform',
+        });
+      },
+    });
+  }
 }
 
 const contactForm = document.querySelector('#contact-form');
 const formStatus = document.querySelector('#form-status');
-const emailDraft = document.querySelector('#email-draft');
-const contactEmail = document.querySelector('.contact-details a[href^="mailto:"]').href;
+const formVerify = document.querySelector('#form-verify');
+const sendButton = contactForm.querySelector('button[type="submit"]');
+const sendLabel = sendButton.querySelector('span');
+const confirmation = document.querySelector('#contact-confirmation');
+const receiptKey = 'portfolio-contact-receipt';
 
-contactForm.hidden = false;
-contactForm.addEventListener('input', () => {
-  emailDraft.hidden = true;
-  formStatus.hidden = true;
+function showContactConfirmation() {
+  if (typeof confirmation.showModal === 'function') {
+    formStatus.textContent = '';
+    confirmation.showModal();
+  } else {
+    formStatus.textContent = 'Thank you. Your message was sent.';
+  }
+}
+
+closeOnBackdrop(confirmation);
+confirmation.addEventListener('close', () => sendButton.focus({ preventScroll: true }));
+
+// FormSubmit redirects here after a verified native submission.
+const returnUrl = new URL(location.href);
+const receipt = returnUrl.searchParams.get('contact-receipt');
+if (receipt) {
+  returnUrl.searchParams.delete('contact-receipt');
+  history.replaceState(history.state, '', returnUrl);
+  try {
+    if (sessionStorage.getItem(receiptKey) === receipt) {
+      sessionStorage.removeItem(receiptKey);
+      showContactConfirmation();
+    }
+  } catch {
+    // A blocked storage API leaves the provider's confirmation available.
+  }
+}
+
+formVerify.addEventListener('click', () => {
+  if (!contactForm.reportValidity()) return;
+  contactForm.elements.namedItem('_subject').value = emailSubject(contactForm.elements.subject.value);
+  try {
+    const receipt = crypto.randomUUID();
+    const nextUrl = new URL(location.href);
+    nextUrl.searchParams.set('contact-receipt', receipt);
+    nextUrl.hash = 'contact';
+    sessionStorage.setItem(receiptKey, receipt);
+    const nextField = contactForm.elements.namedItem('_next');
+    nextField.value = nextUrl.href;
+    nextField.disabled = false;
+  } catch {
+    // FormSubmit's own confirmation page remains available.
+  }
+  HTMLFormElement.prototype.submit.call(contactForm);
 });
-contactForm.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const form = new FormData(contactForm);
-  const sender = form.get('name').trim();
-  const email = form.get('email').trim();
-  const subject = form.get('subject').trim();
-  const message = form.get('message').trim();
 
-  formStatus.hidden = false;
-  if (!sender || !subject || !message) {
-    formStatus.textContent = 'Please enter your name, a subject, and a message.';
+function emailSubject(subject) {
+  return `Portfolio enquiry: ${subject.trim()}`;
+}
+contactForm.addEventListener('input', () => {
+  if (sendButton.disabled) return;
+  formStatus.textContent = '';
+  formVerify.hidden = true;
+});
+contactForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (sendButton.disabled) return;
+  formVerify.hidden = true;
+
+  if (location.protocol === 'file:') {
+    formStatus.textContent = 'Open this website through its hosted URL to send a message.';
     return;
   }
-  const body = `${message}\n\nFrom ${sender} (${email})`;
-  formStatus.textContent = 'Your draft is ready to open in your email app.';
-  emailDraft.hidden = false;
-  emailDraft.href = `${contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+  const values = Object.fromEntries(new FormData(contactForm));
+  for (const field of ['name', 'email', 'subject', 'message']) {
+    values[field] = values[field].trim();
+  }
+  if (!values.name || !values.subject || !values.message) {
+    formStatus.textContent = 'Enter your name, a subject, and a message.';
+    return;
+  }
+
+  const endpoint = new URL(contactForm.action);
+  endpoint.pathname = '/ajax' + endpoint.pathname;
+  const request = new AbortController();
+  const timeout = setTimeout(() => request.abort(), 15000);
+  const retryMessage = 'Delivery could not be confirmed. Try again later or use the email link.';
+  sendButton.disabled = true;
+  sendLabel.textContent = 'Sending…';
+  formStatus.textContent = 'Sending your message…';
+
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ ...values, _subject: emailSubject(values.subject) }),
+      signal: request.signal,
+    });
+    const result = await response.json();
+    const providerMessage = typeof result.message === 'string' ? result.message : '';
+
+    if (/activat|confirm (?:your|the) (?:email|form)/i.test(providerMessage)) {
+      formStatus.textContent = 'Email delivery is awaiting one-time activation. You can also use the email link.';
+    } else if (response.ok && (result.success === true || result.success === 'true')) {
+      contactForm.reset();
+      showContactConfirmation();
+    } else if (/captcha|human verification/i.test(providerMessage)) {
+      formVerify.hidden = false;
+      formStatus.textContent = 'Complete verification to send your message.';
+    } else {
+      formStatus.textContent = retryMessage;
+    }
+  } catch {
+    formStatus.textContent = retryMessage;
+  } finally {
+    clearTimeout(timeout);
+    sendButton.disabled = false;
+    sendLabel.textContent = 'Send Message';
+  }
 });
